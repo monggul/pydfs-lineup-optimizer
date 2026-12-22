@@ -48,4 +48,4 @@ class Lineup:
         return sum(player.salary for player in self.players)
 
     def get_unswappable_players(self) -> List[LineupPlayer]:
-        return [player for player in self.players if player.is_game_started]
+        return [player for player in self.players if player.is_game_started or getattr(player, 'keep', False)]

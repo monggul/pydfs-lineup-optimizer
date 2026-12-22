@@ -3,7 +3,7 @@ from itertools import chain
 from math import ceil
 from typing import FrozenSet, Type, Generator, Tuple, Optional, List, Dict, Set, Iterable
 from pydfs_lineup_optimizer.lineup import Lineup
-from pydfs_lineup_optimizer.solvers import Solver, SolverInfeasibleSolutionException
+from pydfs_lineup_optimizer.solvers import Solver, SolverInfeasibleSolutionException, SolverSign
 from pydfs_lineup_optimizer.exceptions import LineupOptimizerException, LineupOptimizerIncorrectTeamName, \
     LineupOptimizerIncorrectPositionName, GenerateLineupException
 from pydfs_lineup_optimizer.lineup_importer import CSVImporter
@@ -474,7 +474,8 @@ class LineupOptimizer:
         for constraint in constraints:
             constraint.apply(base_solver)
         previous_lineup = None
-        for lineup in lineups:
+        for idx, lineup in enumerate(lineups):
+            context.current_lineup_index = idx
             if len(lineup.get_unswappable_players()) == self.total_players:
                 yield lineup
                 continue
@@ -499,6 +500,114 @@ class LineupOptimizer:
                     constraint.post_optimize(variables_names)
             except SolverInfeasibleSolutionException as solver_exception:
                 raise GenerateLineupException(solver_exception.get_user_defined_constraints())
+        self.last_context = context
+
+    def repair_lineups(
+            self,
+            lineups: List[Lineup],
+            replacement_max_exposure: Optional[float] = None,
+            max_exposure: Optional[float] = None,
+            exposure_strategy: Type[BaseExposureStrategy] = TotalExposureStrategy,
+            exclude_lineups: Optional[Iterable[Lineup]] = None,
+    ) -> Generator[Tuple[Lineup, Lineup, str], None, None]:
+        """Repair or re-optimize unswappable-pinned lineups without aborting on infeasible entries.
+
+        Yields `(original_lineup, result_lineup, status)` where status is one of:
+        `'repaired'`, `'unswapped'`, or `'infeasible'`.
+        """
+        filtered_players = list(self.player_pool.filtered_players)
+        filtered_set = set(filtered_players)
+        kept_only_players = []  # type: List[Player]
+        kept_only_seen = set()  # type: Set[Player]
+        for lu in lineups:
+            for lp in lu.get_unswappable_players():
+                p = lp._player if isinstance(lp, LineupPlayer) else lp
+                if p not in filtered_set and p not in kept_only_seen:
+                    kept_only_players.append(p)
+                    kept_only_seen.add(p)
+        all_var_players = filtered_players + kept_only_players
+
+        exclude_list = list(exclude_lineups) if exclude_lineups is not None else []
+        context = OptimizationContext(
+            total_lineups=len(lineups),
+            players=filtered_players,
+            existed_lineups=lineups,
+            max_exposure=max_exposure,
+            exposure_strategy=exposure_strategy,
+            exclude_lineups=exclude_list,
+        )
+        rules = self._rules.copy()
+        rules.update(self.settings.extra_rules)
+        rules.add(Objective)
+        rules.add(LateSwapRule)
+        for drop_rule in (PositionsRule, UniqueLineupRule, LockedPlayersRule, MinExposureRule, TeamsExposureRule):
+            rules.discard(drop_rule)
+
+        base_solver = self._solver_class()
+        base_solver.setup_solver()
+        players_dict = OrderedDict(
+            [(player, base_solver.add_variable(base_solver.build_player_var_name(player, str(i))))
+             for i, player in enumerate(all_var_players)])
+        variables_dict = {v: k for k, v in players_dict.items()}
+        constraints = [constraint(self, players_dict, context) for constraint in rules]
+        for constraint in constraints:
+            constraint.apply(base_solver)
+
+        # Track replacement-only exposure limits across eligible replacement players
+        total_lineups = len(lineups)
+        max_uses = {}  # type: Dict[Player, int]
+        for p in filtered_players:
+            caps = [c for c in (p.max_exposure, replacement_max_exposure, max_exposure) if c is not None]
+            if caps:
+                eff_cap = min(caps)
+                max_uses[p] = 0 if eff_cap <= 0 else max(1, ceil(eff_cap * total_lineups))
+        rep_used = {}  # type: Dict[Player, int]
+
+        # Pre-filter excluded lineups whose players are all present in players_dict
+        exclude_var_groups = []  # type: List[List[Any]]
+        for ex in exclude_list:
+            ex_players = [lp._player if isinstance(lp, LineupPlayer) else lp for lp in ex]
+            if ex_players and all(p in players_dict for p in ex_players):
+                exclude_var_groups.append([players_dict[p] for p in ex_players])
+
+        previous_lineup = None
+        for idx, lineup in enumerate(lineups):
+            context.current_lineup_index = idx
+            unswappable_players = lineup.get_unswappable_players()
+            if self.total_players and len(unswappable_players) == self.total_players:
+                yield (lineup, lineup, 'unswapped')
+                continue
+            unswappable_set = {lp._player if isinstance(lp, LineupPlayer) else lp for lp in unswappable_players}
+            solver = base_solver.copy()  # type: Solver
+            for constraint in constraints:
+                constraint.apply_for_iteration(solver, previous_lineup)
+            for p, cap_n in max_uses.items():
+                if p not in unswappable_set and rep_used.get(p, 0) >= cap_n:
+                    solver.add_constraint([players_dict[p]], None, SolverSign.EQ, 0)
+            for ex_idx, ex_vars in enumerate(exclude_var_groups, start=1):
+                solver.add_constraint(ex_vars, None, SolverSign.LTE, len(ex_vars) - 1,
+                                      name='repair_exclude_%d' % ex_idx)
+            try:
+                solved_variables = solver.solve()
+                lineup_players = []
+                variables_names = []
+                for solved_variable in solved_variables:
+                    player = variables_dict.get(solved_variable)
+                    if player:
+                        lineup_players.append(player)
+                    variables_names.append(solved_variable.name)
+                generated_lineup = self._build_lineup(lineup_players, context, unswappable_players)
+                for lp in generated_lineup:
+                    p = lp._player if isinstance(lp, LineupPlayer) else lp
+                    if p not in unswappable_set:
+                        rep_used[p] = rep_used.get(p, 0) + 1
+                previous_lineup = generated_lineup
+                context.add_lineup(generated_lineup)
+                for constraint in constraints:
+                    constraint.post_optimize(variables_names)
+                yield (lineup, generated_lineup, 'repaired')
+            except SolverInfeasibleSolutionException:
+                yield (lineup, lineup, 'infeasible')
         self.last_context = context
 
     def print_statistic(self, with_excluded: bool = True) -> None:

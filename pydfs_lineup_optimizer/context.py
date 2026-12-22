@@ -26,6 +26,7 @@ class OptimizationContext:
         self.lineups = []  # type: List[Lineup]
         self.players_used_fppg = {}  # type: Dict[Player, float]
         self.exposure_strategy = exposure_strategy
+        self.current_lineup_index = 0
 
     def add_lineup(self, lineup: Lineup) -> None:
         self.lineups.append(lineup)
