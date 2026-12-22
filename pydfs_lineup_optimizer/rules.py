@@ -247,8 +247,11 @@ class LateSwapRule(OptimizerRule):
         self.lineups = context.existed_lineups
 
     def apply_for_iteration(self, solver, result):
-        current_lineup = self.lineups[self.current_iteration]
+        idx = getattr(self.context, 'current_lineup_index', self.current_iteration)
+        current_lineup = self.lineups[idx]
         unswappable_players = current_lineup.get_unswappable_players()
+        unswappable_set = {lp._player if hasattr(lp, '_player') else lp for lp in unswappable_players}
+        allowed_replacements = set(self.context.players)
         remaining_positions = get_remaining_positions(self.optimizer.settings.positions, unswappable_players)
         # lock selected players
         for player in unswappable_players:
@@ -261,15 +264,16 @@ class LateSwapRule(OptimizerRule):
         for position, places in positions.items():
             players_with_position = [variable for player, variable in self.players_dict.items()
                                      if list_intersection(position, player.positions) and
-                                     player not in unswappable_players]
+                                     player not in unswappable_set and
+                                     player in allowed_replacements]
             players_for_optimization.update(players_with_position)
             solver.add_constraint(players_with_position, None, SolverSign.GTE, places)
         # Set total players for optimization
         solver.add_constraint(players_for_optimization, None, SolverSign.EQ, len(remaining_positions))
-        # Exclude players with active games
+        # Exclude players with active games or kept-only players not in the eligible replacement pool
         for player, variable in self.players_dict.items():
-            if player not in unswappable_players and player.is_game_started:
-                solver.add_constraint([self.players_dict[player]], None, SolverSign.EQ, 0)
+            if player not in unswappable_set and (player.is_game_started or player not in allowed_replacements):
+                solver.add_constraint([variable], None, SolverSign.EQ, 0)
         self.current_iteration += 1
 
 
