@@ -1,11 +1,20 @@
-from pulp import LpProblem, LpMaximize, LpVariable, lpSum, LpStatusOptimal, LpBinary, LpInteger, PULP_CBC_CMD
+import os
+import shutil
+from pulp import LpProblem, LpMaximize, LpVariable, lpSum, LpStatusOptimal, LpBinary, LpInteger, PULP_CBC_CMD, COIN_CMD
 from pydfs_lineup_optimizer.solvers.base import Solver
 from pydfs_lineup_optimizer.solvers.constants import SolverSign
 from pydfs_lineup_optimizer.solvers.exceptions import SolverException, SolverInfeasibleSolutionException
 
 
+def _default_cbc_solver():
+    native_cbc = shutil.which('cbc') or ('/opt/homebrew/bin/cbc' if os.path.exists('/opt/homebrew/bin/cbc') else None)
+    if native_cbc:
+        return COIN_CMD(path=native_cbc, msg=False)
+    return PULP_CBC_CMD(msg=False)
+
+
 class PuLPSolver(Solver):
-    LP_SOLVER = PULP_CBC_CMD(msg=False)
+    LP_SOLVER = _default_cbc_solver()
 
     def __init__(self):
         self.prob = LpProblem('pydfs_lineup_optimizer', LpMaximize)
