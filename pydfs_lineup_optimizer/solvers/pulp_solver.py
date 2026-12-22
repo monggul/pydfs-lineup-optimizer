@@ -1,11 +1,41 @@
-from pulp import LpProblem, LpMaximize, LpVariable, lpSum, LpStatusOptimal, LpBinary, LpInteger, PULP_CBC_CMD
+import os
+import shutil
+import subprocess
+from pulp import LpProblem, LpMaximize, LpVariable, lpSum, LpStatusOptimal, LpBinary, LpInteger, PULP_CBC_CMD, COIN_CMD
 from pydfs_lineup_optimizer.solvers.base import Solver
 from pydfs_lineup_optimizer.solvers.constants import SolverSign
 from pydfs_lineup_optimizer.solvers.exceptions import SolverException, SolverInfeasibleSolutionException
 
 
+def _is_runnable_cbc(path):
+    try:
+        subprocess.run(
+            [path, '-quit'],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            check=False,
+        )
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _default_cbc_solver():
+    candidates = [shutil.which('cbc'), '/opt/homebrew/bin/cbc', '/usr/local/bin/cbc']
+    seen = set()
+    for path in candidates:
+        if not path or path in seen or not os.path.exists(path):
+            continue
+        seen.add(path)
+        if _is_runnable_cbc(path):
+            return COIN_CMD(path=path, msg=False)
+    return PULP_CBC_CMD(msg=False)
+
+
 class PuLPSolver(Solver):
-    LP_SOLVER = PULP_CBC_CMD(msg=False)
+    LP_SOLVER = _default_cbc_solver()
 
     def __init__(self):
         self.prob = LpProblem('pydfs_lineup_optimizer', LpMaximize)
