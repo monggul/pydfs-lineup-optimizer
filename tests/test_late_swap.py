@@ -143,3 +143,45 @@ class LateSwapTestCase(unittest.TestCase):
             self.assertEqual(res_inf[0][2], 'infeasible')
         finally:
             set_use_clock(True)
+
+    def test_repair_lineups_unique_prevents_intra_batch_duplicates(self):
+        from pydfs_lineup_optimizer.tz import set_use_clock
+        from pydfs_lineup_optimizer.player import Player
+        set_use_clock(False)
+        try:
+            opt = get_optimizer(Site.DRAFTKINGS, Sport.BASKETBALL)
+            opt.settings.min_games = None
+            g_fut = GameInfo(home_team='H1', away_team='A1', starts_at=datetime.now(timezone('EST')) + timedelta(days=1))
+            g_fut2 = GameInfo(home_team='H2', away_team='A2', starts_at=datetime.now(timezone('EST')) + timedelta(days=1))
+            pool = [
+                Player('p1', 'Pg', 'One', ['PG'], 'A1', 5000, 30.0, game_info=g_fut),
+                Player('p2', 'Sg', 'One', ['SG'], 'A1', 5000, 30.0, game_info=g_fut),
+                Player('p3', 'Sf', 'One', ['SF'], 'A1', 5000, 30.0, game_info=g_fut),
+                Player('p4', 'Pf', 'One', ['PF'], 'A1', 5000, 30.0, game_info=g_fut),
+                Player('p5', 'C', 'One', ['C'], 'A1', 5000, 30.0, game_info=g_fut),
+                Player('p6', 'Pg', 'Alt', ['PG'], 'A2', 5000, 35.0, game_info=g_fut2),
+                Player('p7', 'Sf', 'Alt', ['SF'], 'A2', 5000, 27.0, game_info=g_fut2),
+                Player('p8', 'C', 'Alt', ['C'], 'A2', 5000, 29.0, game_info=g_fut2),
+                Player('p9', 'C', 'Alt2', ['C'], 'A2', 5000, 24.0, game_info=g_fut2),
+            ]
+            opt.player_pool.load_players(pool)
+            dead_swappable = Player('d1', 'Dead', 'Util', ['C'], 'A1', 5000, 0.0, game_info=g_fut)
+            def _make_lu():
+                return Lineup([
+                    LineupPlayer(pool[0], 'PG', keep=True),
+                    LineupPlayer(pool[1], 'SG', keep=True),
+                    LineupPlayer(pool[2], 'SF', keep=True),
+                    LineupPlayer(pool[3], 'PF', keep=True),
+                    LineupPlayer(pool[4], 'C', keep=True),
+                    LineupPlayer(pool[5], 'G', keep=True),
+                    LineupPlayer(pool[6], 'F', keep=True),
+                    LineupPlayer(dead_swappable, 'UTIL', keep=False),
+                ])
+            res_default = list(opt.repair_lineups([_make_lu(), _make_lu()], unique=False))
+            self.assertEqual({p.id for p in res_default[0][1]}, {p.id for p in res_default[1][1]})
+            res_unique = list(opt.repair_lineups([_make_lu(), _make_lu()], unique=True))
+            self.assertEqual(res_unique[0][2], 'repaired')
+            self.assertEqual(res_unique[1][2], 'repaired')
+            self.assertNotEqual({p.id for p in res_unique[0][1]}, {p.id for p in res_unique[1][1]})
+        finally:
+            set_use_clock(True)

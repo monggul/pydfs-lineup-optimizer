@@ -509,11 +509,19 @@ class LineupOptimizer:
             max_exposure: Optional[float] = None,
             exposure_strategy: Type[BaseExposureStrategy] = TotalExposureStrategy,
             exclude_lineups: Optional[Iterable[Lineup]] = None,
+            unique: bool = False,
     ) -> Generator[Tuple[Lineup, Lineup, str], None, None]:
         """Repair or re-optimize unswappable-pinned lineups without aborting on infeasible entries.
 
         Yields `(original_lineup, result_lineup, status)` where status is one of:
         `'repaired'`, `'unswapped'`, or `'infeasible'`.
+
+        Notes:
+            - `UniqueLineupRule` is omitted by default because callers may repair entries
+              across separate contests in one batch. Pass `unique=True` to disallow
+              intra-batch duplicate outputs, or `exclude_lineups` to exclude external lineups.
+            - `replacement_max_exposure` and `max_exposure` caps apply per call across the
+              `lineups` passed to this invocation, not globally across untouched entries.
         """
         filtered_players = list(self.player_pool.filtered_players)
         filtered_set = set(filtered_players)
@@ -601,6 +609,10 @@ class LineupOptimizer:
                     p = lp._player if isinstance(lp, LineupPlayer) else lp
                     if p not in unswappable_set:
                         rep_used[p] = rep_used.get(p, 0) + 1
+                if unique:
+                    gen_players = [lp._player if isinstance(lp, LineupPlayer) else lp for lp in generated_lineup]
+                    if gen_players and all(p in players_dict for p in gen_players):
+                        exclude_var_groups.append([players_dict[p] for p in gen_players])
                 previous_lineup = generated_lineup
                 context.add_lineup(generated_lineup)
                 for constraint in constraints:
