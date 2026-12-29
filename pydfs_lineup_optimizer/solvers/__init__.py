@@ -16,6 +16,6 @@ def get_default_solver() -> Type[Solver]:
     if solver_backend_name == 'pulp':
         return PuLPSolver
     elif solver_backend_name == 'mip':
-        
+        from pydfs_lineup_optimizer.solvers.mip_solver import MIPSolver
         return MIPSolver
     raise ValueError('Unknown solver backend: %s' % solver_backend)
