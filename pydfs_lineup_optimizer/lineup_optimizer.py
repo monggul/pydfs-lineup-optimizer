@@ -507,6 +507,7 @@ class LineupOptimizer:
             lineups: List[Lineup],
             replacement_max_exposure: Optional[float] = None,
             exposure_base: Optional[int] = None,
+            exclude_lineups: Optional[List[Lineup]] = None,
     ) -> Generator[Tuple[Lineup, Lineup, str], None, None]:
         """Late swap, repair only (fork addition, 2026-10).
 
@@ -559,6 +560,11 @@ class LineupOptimizer:
         constraints = [constraint(self, players_dict, context) for constraint in rules]
         for constraint in constraints:
             constraint.apply(base_solver)
+        for ex_lu in (exclude_lineups or ()):
+            ex_players = list(ex_lu)
+            ex_vars = [players_dict[lp._player] for lp in ex_players if lp._player in players_dict]
+            if ex_vars and len(ex_vars) == len(ex_players):
+                base_solver.add_constraint(ex_vars, None, SolverSign.LTE, len(ex_vars) - 1)
         used = defaultdict(int)  # type: Dict[Player, int]
         for index, lineup in enumerate(lineups):
             unswappable_players = lineup.get_unswappable_players()
