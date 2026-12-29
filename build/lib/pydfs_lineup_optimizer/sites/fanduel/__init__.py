@@ -10,6 +10,6 @@ __all__ = [
     'FanDuelMMASettings', 'FanDuelSOCCERSettings',
     'FanDuelMVPCSVImporter', 'FanDuelSingleGameFootballSettings', 'FanDuelSingleGameBasketballSettings',
     'FanDuelSingleGameHockeyCSVImporter','FanDuelSingleGameHockeySettings','FanDuelSingleGameSoccerSettings',
-    'FanDuelCBBSettings', 'FanDuelSingleGameCBBSettings',
-    'FanDuelBaseballSingleStatsSettings', 'FanDuelFootballSingleStatsSettings',
+    'FanDuelCBBSettings', 'FanDuelCollegeFootballSettings', 'FanDuelSingleGameCBBSettings',
+    'FanDuelBaseballSingleStatsSettings', 'FanDuelFootballSingleStatsSettings', 'FanDuelSingleGameCollegeFootballSettings'
 ]

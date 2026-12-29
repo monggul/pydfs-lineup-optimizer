@@ -23,14 +23,14 @@ class FanDuelBasketballSettings(FanDuelSettings):
     sport = Sport.BASKETBALL
     positions = [
         LineupPosition('PG', ('PG', )),
-        LineupPosition('PG', ('PG', )),
-        LineupPosition('SG', ('SG', )),
         LineupPosition('SG', ('SG', )),
         LineupPosition('SF', ('SF', )),
-        LineupPosition('SF', ('SF', )),
-        LineupPosition('PF', ('PF', )),
         LineupPosition('PF', ('PF', )),
         LineupPosition('C', ('C', )),
+        LineupPosition('G/F', ('PG', 'SG', 'SF', 'PF', )),
+        LineupPosition('F/C', ('SF', 'PF', 'C', )),
+        LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C', )),
+        LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C', )),
     ]
 
 
@@ -196,6 +196,20 @@ class FanDuelCBBSettings(FanDuelSettings):
         LineupPosition('F', ('F', )),
         LineupPosition('F', ('F', )),
         LineupPosition('UTIL', ('G','F',)),
+    ]
+
+@SitesRegistry.register_settings
+class FanDuelCollegeFootballSettings(FanDuelSettings):
+    sport = Sport.COLLEGE_FOOTBALL
+    min_games = 2
+    positions = [
+        LineupPosition('QB', ('QB', )),
+        LineupPosition('RB', ('RB', )),
+        LineupPosition('RB', ('RB', )),
+        LineupPosition('WR', ('WR', )),
+        LineupPosition('WR', ('WR', )),
+        LineupPosition('WR', ('WR', )),
+        LineupPosition('SUPER FLEX', ('QB', 'RB', 'WR', 'TE',)),
     ]
 
 @SitesRegistry.register_settings

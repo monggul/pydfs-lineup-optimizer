@@ -247,6 +247,10 @@ class LateSwapRule(OptimizerRule):
         self.lineups = context.existed_lineups
 
     def apply_for_iteration(self, solver, result):
+        # the caller sets the index: fully started entries are skipped without
+        # calling this rule, so a call counter drifts onto the wrong entry
+        if self.context.current_lineup_index is not None:
+            self.current_iteration = self.context.current_lineup_index
         current_lineup = self.lineups[self.current_iteration]
         unswappable_players = current_lineup.get_unswappable_players()
         remaining_positions = get_remaining_positions(self.optimizer.settings.positions, unswappable_players)

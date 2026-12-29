@@ -37,6 +37,5 @@ class BaseSettings:
     csv_importer = None  # type: Type['CSVImporter']
     csv_exporter = CSVLineupExporter  # type: Type[LineupExporter]
 
-    @classmethod
-    def get_total_players(cls) -> int:
-        return len(cls.positions)
+    def get_total_players(self) -> int:
+        return len(self.positions)

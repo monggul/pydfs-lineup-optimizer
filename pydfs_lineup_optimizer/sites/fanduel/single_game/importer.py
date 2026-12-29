@@ -11,7 +11,8 @@ def build_fanduel_single_game_importer(mvp=True, star=False, pro=False) -> Type[
             for player in players:
                 if mvp:
                     mvp_player = deepcopy(player)
-                    mvp_player.fppg *= 2
+                    mvp_player.fppg *= 1.5
+                    mvp_player.salary *= 1.5
                     mvp_player._original_positions = player.positions
                     mvp_player.positions = ('MVP', )
                     extra_players.append(mvp_player)
@@ -38,9 +39,27 @@ class FanDuelSingleGameHockeyCSVImporter(FanDuelCSVImporter):  # pragma: nocover
         extra_players = []
         for player in players:
             captain_player = deepcopy(player)
+            captain_player.salary *= 1.5
             captain_player.fppg *= 1.5
             captain_player._original_positions = player.positions
             captain_player.positions = ('CAPTAIN', )
             extra_players.append(captain_player)
+        players.extend(extra_players)
+        return players
+
+
+class FanDuelSingleGameSoccerCSVImporter(FanDuelCSVImporter):  # pragma: nocover
+    def import_players(self):
+        players = super().import_players()
+        extra_players = []
+        for player in players:
+            # Only generate captain versions for FWD and MID positions
+            if any(pos in ('FWD', 'MID') for pos in player.positions):
+                captain_player = deepcopy(player)
+                captain_player.salary *= 1.5
+                captain_player.fppg *= 1.5
+                captain_player._original_positions = player.positions
+                captain_player.positions = ('CAPTAIN', )
+                extra_players.append(captain_player)
         players.extend(extra_players)
         return players
