@@ -560,6 +560,9 @@ class LineupOptimizer:
         constraints = [constraint(self, players_dict, context) for constraint in rules]
         for constraint in constraints:
             constraint.apply(base_solver)
+        excluded_player_sets = {
+            frozenset(lp._player for lp in ex_lu) for ex_lu in (exclude_lineups or ())
+        }
         for ex_lu in (exclude_lineups or ()):
             ex_players = list(ex_lu)
             ex_vars = [players_dict[lp._player] for lp in ex_players if lp._player in players_dict]
@@ -569,7 +572,10 @@ class LineupOptimizer:
         for index, lineup in enumerate(lineups):
             unswappable_players = lineup.get_unswappable_players()
             if len(unswappable_players) == self.total_players:
-                yield lineup, lineup, 'unchanged'
+                if excluded_player_sets and frozenset(lp._player for lp in lineup) in excluded_player_sets:
+                    yield lineup, lineup, 'infeasible'
+                else:
+                    yield lineup, lineup, 'unchanged'
                 continue
             context.current_lineup_index = index
             solver = base_solver.copy()  # type: Solver
