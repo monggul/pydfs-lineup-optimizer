@@ -26,6 +26,8 @@ class OptimizationContext:
         self.lineups = []  # type: List[Lineup]
         self.players_used_fppg = {}  # type: Dict[Player, float]
         self.exposure_strategy = exposure_strategy
+        # late swap: index into existed_lineups of the entry being solved
+        self.current_lineup_index = None  # type: Optional[int]
 
     def add_lineup(self, lineup: Lineup) -> None:
         self.lineups.append(lineup)

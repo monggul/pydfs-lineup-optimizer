@@ -115,7 +115,11 @@ class PlayerPool:
 
     @property
     def remaining_positions(self) -> List[LineupPosition]:
-        return self._remaining_positions
+        remaining = self._settings.positions[:]
+        for pos in self.locked_positions:
+            if pos in remaining:
+                remaining.remove(pos)
+        return remaining
 
     @property
     def games(self) -> FrozenSet[GameInfo]:

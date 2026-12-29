@@ -39,8 +39,9 @@ class DraftKingsCSVImporter(CSVImporter):  # pragma: nocover
             game_info = self._games.get((home_team, away_team))
             if game_info:
                 return game_info
-            starts_at = datetime.strptime(date + time, '%m/%d/%Y%I:%M%p').\
-                replace(tzinfo=timezone(get_timezone()))
+            # localize, not replace(tzinfo=...): pytz zones via replace give LMT (-4:56)
+            starts_at = timezone(get_timezone()).localize(
+                datetime.strptime(date + time, '%m/%d/%Y%I:%M%p'))
             game_info = GameInfo(
                 home_team=home_team,
                 away_team=away_team,

@@ -1,7 +1,7 @@
 from datetime import datetime
 from pytz import timezone
 from typing import List, Optional, Tuple, Sequence
-from pydfs_lineup_optimizer.tz import get_timezone
+from pydfs_lineup_optimizer.tz import get_timezone, get_use_clock
 
 
 class GameInfo:
@@ -87,8 +87,12 @@ class Player:
         if self.game_info:
             if self.game_info.game_started:
                 return True
+            if not get_use_clock():
+                return False
             starts_at = self.game_info.starts_at
-            time_now = datetime.now().replace(tzinfo=timezone(get_timezone()))
+            # aware "now" converted to the site's zone (was the local time
+            # labelled as that zone: hours off on a non-US machine)
+            time_now = datetime.now(timezone(get_timezone()))
             if starts_at and time_now > starts_at:
                 return True
         return False
@@ -111,10 +115,14 @@ class Player:
 
 
 class LineupPlayer:
-    def __init__(self, player: Player, lineup_position: str, used_fppg: Optional[float] = None):
+    def __init__(self, player: Player, lineup_position: str, used_fppg: Optional[float] = None,
+                 keep: bool = False):
         self._player = player
         self.lineup_position = lineup_position
         self.used_fppg = used_fppg
+        # late swap: stays in this entry's slot like a started player, for this
+        # entry only (player_pool.lock_player locks a player in every lineup)
+        self.keep = keep
 
     def __getattr__(self, attr_name):
         return getattr(self._player, attr_name)

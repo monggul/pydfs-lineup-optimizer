@@ -12,7 +12,7 @@ from pydfs_lineup_optimizer.lineup_exporter import FanDuelCSVLineupExporter
 class FanDuelSingleGameSettings(BaseSettings):
     site = Site.FANDUEL_SINGLE_GAME
     budget = 60000
-    max_from_one_team = 4
+    max_from_one_team = 5
     csv_importer = FanDuelMVPCSVImporter  # type: Type[FanDuelCSVImporter]
     csv_exporter = FanDuelCSVLineupExporter
 
@@ -27,17 +27,19 @@ class FanDuelSingleGameFootballSettings(FanDuelSingleGameSettings):
         LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE', 'K', 'D')),
         LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE', 'K', 'D')),
         LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE', 'K', 'D')),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE', 'K', 'D')),
     ]
 
 
 @SitesRegistry.register_settings
 class FanDuelSingleGameBasketballSettings(FanDuelSingleGameSettings):
     sport = Sport.BASKETBALL
-    csv_importer = build_fanduel_single_game_importer(mvp=True, star=True, pro=True)
+    csv_importer = build_fanduel_single_game_importer(mvp=True)
     positions = [
         LineupPosition('MVP', ('MVP', )),
-        LineupPosition('STAR', ('STAR', )),
-        LineupPosition('PRO', ('PRO', )),
+        LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C')),
+        LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C')),
+        LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C')),
         LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C')),
         LineupPosition('UTIL', ('PG', 'SG', 'SF', 'PF', 'C')),
     ]
@@ -59,11 +61,11 @@ class FanDuelSingleGameLOLSettings(FanDuelSingleGameSettings):
 @SitesRegistry.register_settings
 class FanDuelSingleGameBaseballSettings(FanDuelSingleGameSettings):
     sport = Sport.BASEBALL
-    budget = 35000
-    csv_importer = build_fanduel_single_game_importer(mvp=True, star=True, pro=False)
+    csv_importer = build_fanduel_single_game_importer(mvp=True)
     positions = [
         LineupPosition('MVP', ('MVP', )),
-        LineupPosition('STAR', ('STAR', )),
+        LineupPosition('UTIL', ('1B', '2B', '3B', 'SS', 'OF', 'C')),
+        LineupPosition('UTIL', ('1B', '2B', '3B', 'SS', 'OF', 'C')),
         LineupPosition('UTIL', ('1B', '2B', '3B', 'SS', 'OF', 'C')),
         LineupPosition('UTIL', ('1B', '2B', '3B', 'SS', 'OF', 'C')),
         LineupPosition('UTIL', ('1B', '2B', '3B', 'SS', 'OF', 'C')),
@@ -107,4 +109,17 @@ class FanDuelSingleGameCBBSettings(FanDuelSingleGameSettings):
         LineupPosition('PRO', ('PRO', )),
         LineupPosition('UTIL', ('G','F',)),
         LineupPosition('UTIL', ('G','F',)),
+    ]
+
+@SitesRegistry.register_settings
+class FanDuelSingleGameCollegeFootballSettings(FanDuelSingleGameSettings):
+    sport = Sport.COLLEGE_FOOTBALL
+    extra_rules = [FanduelSingleGameMaxQBRule]
+    positions = [
+        LineupPosition('MVP', ('MVP', )),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE')),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE')),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE')),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE')),
+        LineupPosition('UTIL', ('QB', 'WR', 'RB', 'TE')),
     ]

@@ -1,9 +1,9 @@
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from itertools import chain
 from math import ceil
 from typing import FrozenSet, Type, Generator, Tuple, Optional, List, Dict, Set, Iterable
 from pydfs_lineup_optimizer.lineup import Lineup
-from pydfs_lineup_optimizer.solvers import Solver, SolverInfeasibleSolutionException
+from pydfs_lineup_optimizer.solvers import Solver, SolverSign, SolverInfeasibleSolutionException
 from pydfs_lineup_optimizer.exceptions import LineupOptimizerException, LineupOptimizerIncorrectTeamName, \
     LineupOptimizerIncorrectPositionName, GenerateLineupException
 from pydfs_lineup_optimizer.lineup_importer import CSVImporter
@@ -474,10 +474,11 @@ class LineupOptimizer:
         for constraint in constraints:
             constraint.apply(base_solver)
         previous_lineup = None
-        for lineup in lineups:
+        for index, lineup in enumerate(lineups):
             if len(lineup.get_unswappable_players()) == self.total_players:
                 yield lineup
                 continue
+            context.current_lineup_index = index
             solver = base_solver.copy()  # type: Solver
             for constraint in constraints:
                 constraint.apply_for_iteration(solver, previous_lineup)
@@ -499,6 +500,92 @@ class LineupOptimizer:
                     constraint.post_optimize(variables_names)
             except SolverInfeasibleSolutionException as solver_exception:
                 raise GenerateLineupException(solver_exception.get_user_defined_constraints())
+        self.last_context = context
+
+    def repair_lineups(
+            self,
+            lineups: List[Lineup],
+            replacement_max_exposure: Optional[float] = None,
+            exposure_base: Optional[int] = None,
+    ) -> Generator[Tuple[Lineup, Lineup, str], None, None]:
+        """Late swap, repair only (fork addition, 2026-10).
+
+        Players in started games and players marked ``LineupPlayer.keep`` stay
+        in their slots; only the other slots are re-solved. Unlike
+        optimize_lineups:
+        - max exposure counts swapped-in players only: a player is capped at
+          ceil(max_exposure x exposure_base) replacements, max_exposure = the
+          player's own, else replacement_max_exposure; exposure_base defaults
+          to the number of entries with an open slot;
+        - an entry player missing from the filtered pool (removed, injured,
+          max exposure 0) can stay where that entry keeps him, but is never a
+          replacement anywhere;
+        - an infeasible entry comes back unchanged with status 'infeasible'
+          instead of stopping the run.
+        Yields (original, result, status), status 'unchanged' | 'repaired' |
+        'infeasible'.
+        """
+        players = list(self.player_pool.filtered_players)
+        pool = set(players)
+        pinned_only = []  # type: List[Player]
+        for lineup in lineups:
+            for lineup_player in lineup:
+                if lineup_player not in pool:
+                    pool.add(lineup_player._player)
+                    pinned_only.append(lineup_player._player)
+        players.extend(pinned_only)
+        open_count = sum(1 for lineup in lineups
+                         if len(lineup.get_unswappable_players()) < self.total_players)
+        base = exposure_base or max(open_count, 1)
+        caps = {}  # type: Dict[Player, int]
+        for player in players:
+            exposure = player.max_exposure if player.max_exposure is not None else replacement_max_exposure
+            if exposure is not None:
+                caps[player] = ceil(exposure * base)
+        context = OptimizationContext(total_lineups=len(lineups), players=players, existed_lineups=lineups)
+        rules = self._rules.copy()
+        rules.update(self.settings.extra_rules)
+        # exposure is handled here (replacements only); positions by LateSwapRule;
+        # identical entries are allowed (different contests)
+        for rule in (PositionsRule, LockedPlayersRule, UniqueLineupRule, MinExposureRule):
+            rules.discard(rule)
+        rules.update({Objective, LateSwapRule})
+        base_solver = self._solver_class()
+        base_solver.setup_solver()
+        players_dict = OrderedDict(
+            [(player, base_solver.add_variable(base_solver.build_player_var_name(player, str(i))))
+             for i, player in enumerate(players)])
+        variables_dict = {v: k for k, v in players_dict.items()}
+        constraints = [constraint(self, players_dict, context) for constraint in rules]
+        for constraint in constraints:
+            constraint.apply(base_solver)
+        used = defaultdict(int)  # type: Dict[Player, int]
+        for index, lineup in enumerate(lineups):
+            unswappable_players = lineup.get_unswappable_players()
+            if len(unswappable_players) == self.total_players:
+                yield lineup, lineup, 'unchanged'
+                continue
+            context.current_lineup_index = index
+            solver = base_solver.copy()  # type: Solver
+            for constraint in constraints:
+                constraint.apply_for_iteration(solver, None)
+            kept = set(unswappable_players)
+            excluded = [variable for player, variable in players_dict.items() if player not in kept and
+                        (player in pinned_only or used[player] >= caps.get(player, len(lineups) + 1))]
+            if excluded:
+                solver.add_constraint(excluded, None, SolverSign.EQ, 0)
+            try:
+                solved_variables = solver.solve()
+            except SolverInfeasibleSolutionException:
+                yield lineup, lineup, 'infeasible'
+                continue
+            lineup_players = [variables_dict[v] for v in solved_variables if v in variables_dict]
+            result = self._build_lineup(lineup_players, context, unswappable_players)
+            context.add_lineup(result)
+            for player in lineup_players:
+                if player not in kept:
+                    used[player] += 1
+            yield lineup, result, 'repaired'
         self.last_context = context
 
     def print_statistic(self, with_excluded: bool = True) -> None:

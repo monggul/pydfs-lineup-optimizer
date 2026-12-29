@@ -157,7 +157,7 @@ class DraftKingsCanadianFootballSettings(DraftKingsSettings):
 
 @SitesRegistry.register_settings
 class DraftKingsCollegeFootballSettings(DraftKingsSettings):
-    sport = Sport.CANADIAN_FOOTBALL
+    sport = Sport.COLLEGE_FOOTBALL
     min_games = 2
     positions = [
         LineupPosition('QB', ('QB', )),
@@ -166,8 +166,8 @@ class DraftKingsCollegeFootballSettings(DraftKingsSettings):
         LineupPosition('WR', ('WR', )),
         LineupPosition('WR', ('WR', )),
         LineupPosition('WR', ('WR', )),
-        LineupPosition('FLEX', ('RB', 'WR', )),
-        LineupPosition('SUPER FLEX', ('QB', 'RB', 'WR', )),
+        LineupPosition('FLEX', ('RB', 'WR',)),
+        LineupPosition('SUPER FLEX', ('QB', 'RB', 'WR',)),
     ]
 
 

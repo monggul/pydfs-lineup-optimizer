@@ -29,9 +29,9 @@ After that you can replace pulp:
 
 .. code-block:: python
 
-    from pydfs_lineup_optimizer.solvers.mip_solver import MIPSolver
+    
 
-    optimizer = get_optimizer(Site.DRAFTKINGS, Sport.BASEBALL, solver=MIPSolver)
+    optimizer = get_optimizer(Site.DRAFTKINGS, Sport.BASEBALL)
 
 Decrease solving complexity
 ---------------------------

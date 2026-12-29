@@ -7,7 +7,9 @@ from pydfs_lineup_optimizer.sites.draftkings.tiers.settings import *
 __all__ = [
     'DraftKingsCSVImporter', 'DraftKingsBasketballSettings', 'DraftKingsFootballSettings',
     'DraftKingsHockeySettings', 'DraftKingsBaseballSettings', 'DraftKingsGolfSettings',
-    'DraftKingsSoccerSettings', 'DraftKingsCanadianFootballSettings', 'DraftKingsLOLSettings',
+    'DraftKingsSoccerSettings', 'DraftKingsCanadianFootballSettings',
+    'DraftKingsCollegeFootballSettings', 'DraftKingsCaptainModeCFBSettings',
+    'DraftKingsLOLSettings',
     'DraftKingsCaptainModeCSVImporter', 'DraftKingsCaptainModeFootballSettings',
     'DraftKingsCaptainModeBasketballSettings', 'DraftKingsTiersBasketballSettings',
     'DraftKingsCaptainModeGolfSettings',

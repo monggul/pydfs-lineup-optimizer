@@ -122,3 +122,7 @@ class DraftKingsCaptainModeF1Settings(DraftKingsCaptainModeSettings):
 @SitesRegistry.register_settings
 class DraftKingsCaptainModeCBBSettings(DraftKingsCaptainModeSettings):
     sport = Sport.CBB
+
+@SitesRegistry.register_settings
+class DraftKingsCaptainModeCFBSettings(DraftKingsCaptainModeSettings):
+    sport = Sport.COLLEGE_FOOTBALL
