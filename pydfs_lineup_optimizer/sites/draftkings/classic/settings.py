@@ -87,7 +87,7 @@ class DraftKingsHockeySettings(DraftKingsSettings):
         LineupPosition('D', ('D', )),
         LineupPosition('D', ('D', )),
         LineupPosition('G', ('G',)),
-        LineupPosition('UTIL', ('LW', 'RW', 'C', ))
+        LineupPosition('UTIL', ('C', 'LW', 'RW', 'D'))
     ]
 
 
