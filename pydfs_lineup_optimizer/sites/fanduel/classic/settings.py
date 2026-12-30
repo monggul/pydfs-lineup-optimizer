@@ -61,8 +61,8 @@ class FanDuelHockeySettings(FanDuelSettings):
         LineupPosition('W', ('W', )),
         LineupPosition('D', ('D', )),
         LineupPosition('D', ('D', )),
-        LineupPosition('UTIL', ('C', 'W',)),
-        LineupPosition('UTIL', ('C', 'W',)),
+        LineupPosition('UTIL', ('C', 'W', 'D')),
+        LineupPosition('UTIL', ('C', 'W', 'D')),
         LineupPosition('G', ('G', )),
     ]
 
